@@ -1,0 +1,6 @@
+/build/
+/.cache/
+/releases/
+/build.log
+/.clangd
+/tools/install.local.txt
