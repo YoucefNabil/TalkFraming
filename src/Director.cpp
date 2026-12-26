@@ -11,6 +11,7 @@ namespace
 	constexpr float kMaxFallbackAngle = 1.3f;  // radians (~75 deg): never fall back to filming from behind the NPC
 	constexpr float kQuarterTurn = 1.57f;      // going around the head takes one more glide time per quarter turn
 	constexpr float kBodyRoom = 18.0f;         // the player's body needs this much room behind the camera
+	constexpr float kWeaponRoom = 55.0f;       // extra clearance when weapons or spells are drawn
 	constexpr float kPassingRoom = 40.0f;      // hide player when gliding close past them (works with Improved Camera too)
 	constexpr float kSideRoom = 45.0f;         // lateral half-width around the shot where the player could photobomb
 
@@ -70,9 +71,12 @@ namespace
 		if (!player) {
 			return false;
 		}
-		const auto at = player->GetPosition();
-		const auto flat = [&at](const Shot::Vec3& a_from) { return Shot::Vec3{ at.x - a_from.x, at.y - a_from.y, 0.0f }; };
-		if (flat(a_now.position).Length() < kPassingRoom) {
+		const bool  drawn = player->AsActorState()->IsWeaponDrawn();
+		const float bodyRoom = drawn ? kWeaponRoom : kBodyRoom;
+		const float passRoom = drawn ? kWeaponRoom : kPassingRoom;
+		const auto  at = player->GetPosition();
+		const auto  flat = [&at](const Shot::Vec3& a_from) { return Shot::Vec3{ at.x - a_from.x, at.y - a_from.y, 0.0f }; };
+		if (flat(a_now.position).Length() < passRoom) {
 			return true;
 		}
 		const auto  ahead = Shot::Vec3{ a_shot.forward.x, a_shot.forward.y, 0.0f }.Unit();
@@ -80,7 +84,7 @@ namespace
 		const float along = toPlayer.Dot(ahead);
 		const float side = std::abs(toPlayer.Cross(ahead).z);
 		const float shotDepth = std::hypot(a_focus.x - a_shot.position.x, a_focus.y - a_shot.position.y);
-		return along > -kBodyRoom && along < shotDepth + 25.0f && side < kSideRoom;
+		return along > -bodyRoom && along < shotDepth + 25.0f && side < kSideRoom;
 	}
 }
 
@@ -101,7 +105,7 @@ void Director::OnCameraUpdated(RE::TESCamera& a_camera)
 	// Fast path outside conversations: zero frustum/view math and no mutex traffic.
 	if (_phase == Phase::kIdle && _progress <= 0.0f && !Conversation::Partner()) {
 		if (_eyesPublished) {
-			_playerBody.SetHidden(false);
+			_playerBody.Restore();
 			Publish(std::nullopt);
 		}
 		return;
@@ -120,14 +124,17 @@ void Director::OnCameraUpdated(RE::TESCamera& a_camera)
 	}
 
 	if (_progress <= 0.0f) {
-		_playerBody.SetHidden(false);
+		_playerBody.Restore();
 		Publish(std::nullopt);
 		return;
 	}
 	const auto& focus = _anchor.Held().head;
 	const auto  now = Shot::Glide(live, _view, focus, _progress, _orbitSign);
 	WriteView(*root, now);
-	_playerBody.SetHidden(IsPlayerInPicture(_view, now, focus));
+	// Always hide 1st-person arms while the camera is detached from the player's eyes (and the 3rd-person body in 1st
+	// person for Improved Camera, or whenever the player/drawn weapons could enter the shot in 3rd person).
+	const bool inFirstPerson = a_camera.currentState->id == RE::CameraState::kFirstPerson;
+	_playerBody.SetHidden(inFirstPerson || IsPlayerInPicture(_view, now, focus), true);
 	Publish(now.position);
 }
 
@@ -306,6 +313,6 @@ void Director::Reset()
 	_partner = {};
 	_progress = 0.0f;
 	_orbitSign = 0.0f;
-	_playerBody.SetHidden(false);
+	_playerBody.Restore();
 	Publish(std::nullopt);
 }

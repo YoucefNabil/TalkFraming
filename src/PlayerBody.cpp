@@ -1,41 +1,37 @@
 #include "PlayerBody.h"
 
-void PlayerBody::SetHidden(bool a_hidden)
+void PlayerBody::SetHidden(bool a_hideBody, bool a_hideFirstPerson)
 {
-	if (!a_hidden && !_hidden) {
+	const bool want[2]{ a_hideBody, a_hideFirstPerson };
+	if (!want[0] && !want[1] && !_hidden[0] && !_hidden[1]) {
 		return;
 	}
 	const auto* player = RE::PlayerCharacter::GetSingleton();
 	if (!player) {
-		_hidden = false;
+		_hidden[0] = _hidden[1] = false;
 		return;
 	}
+	const auto*    camera = RE::PlayerCamera::GetSingleton();
+	const bool     inFirstPerson = camera && camera->IsInFirstPerson();
 	constexpr bool kModes[2]{ false, true };
-	if (a_hidden) {
-		// Re-applied every frame while hidden because Improved Camera shows and hides the body too.
-		for (int i = 0; i < 2; ++i) {
-			if (auto* body = player->Get3D(kModes[i])) {
-				if (!_hidden) {
-					_wasCulled[i] = body->GetAppCulled();
-				}
-				body->SetAppCulled(true);
-			} else if (!_hidden) {
-				_wasCulled[i] = true;
-			}
-		}
-		_hidden = true;
-		return;
-	}
 
-	// Only un-cull skeletons that were visible before the shot; never un-cull 1st-person arms while in 3rd person.
-	const auto* camera = RE::PlayerCamera::GetSingleton();
-	const bool  inFirstPerson = camera && camera->IsInFirstPerson();
 	for (int i = 0; i < 2; ++i) {
-		if (auto* body = player->Get3D(kModes[i])) {
-			if (!_wasCulled[i] && (!kModes[i] || inFirstPerson)) {
+		auto* body = player->Get3D(kModes[i]);
+		if (want[i]) {
+			// Re-applied every frame while hidden because Improved Camera toggles visibility too.
+			if (!_hidden[i]) {
+				_wasCulled[i] = body ? body->GetAppCulled() : true;
+			}
+			if (body) {
+				body->SetAppCulled(true);
+			}
+			_hidden[i] = true;
+		} else if (_hidden[i]) {
+			// Only un-cull a mesh that was visible before we hid it; never un-cull 1st-person arms in 3rd person.
+			if (body && !_wasCulled[i] && (!kModes[i] || inFirstPerson)) {
 				body->SetAppCulled(false);
 			}
+			_hidden[i] = false;
 		}
 	}
-	_hidden = false;
 }
