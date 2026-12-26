@@ -48,7 +48,7 @@ namespace
 }
 
 SKSEPluginInfo(
-	.Version = REL::Version{ 1, 0, 0, 0 },
+	.Version = REL::Version{ 1, 0, 1, 0 },
 	.Name = "TalkFraming"sv,
 	.Author = "Zorka"sv,
 	.StructCompatibility = SKSE::StructCompatibility::Independent,

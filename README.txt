@@ -1,8 +1,8 @@
-Talk Framing 1.0.0
+Talk Framing 1.0.1
 Consistent, rock-steady dialogue framing for Skyrim SE and AE (1.5.97 and 1.6.x).
 
 Source code: https://github.com/YoucefNabil/TalkFraming
-Also included as "Talk Framing 1.0.0 source" under Miscellaneous files on Nexus Mods.
+Also included as "Talk Framing 1.0.1 source" under Miscellaneous files on Nexus Mods.
 
 Copyright (C) 2026 Zork
 
