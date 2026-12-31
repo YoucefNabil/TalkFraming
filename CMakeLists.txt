@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(TalkFraming VERSION 1.0.1 LANGUAGES CXX)
+project(TalkFraming VERSION 1.0.2 LANGUAGES CXX)
 
 # Universal SE (1.5.97) + AE (1.6.x) SKSE plugin via CommonLibSSE-NG + Address Library.
 set(CMAKE_CXX_STANDARD 23)
