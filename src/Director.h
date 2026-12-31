@@ -34,7 +34,7 @@ private:
 		float      turn{ 0.0f };  // from where the torso points: 0 = in front of the torso
 	};
 
-	void                 Watch(const Shot::Lens& a_lens, const Shot::View& a_live, float a_delta);
+	void                 Watch(const Shot::Lens& a_lens, const Shot::View& a_live, bool a_inFirstPerson, float a_delta);
 	void                 Begin(RE::Actor& a_actor);
 	void                 End(const Shot::View& a_live);
 	void                 LockGlide(const Shot::View& a_live);

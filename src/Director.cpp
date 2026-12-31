@@ -10,10 +10,6 @@ namespace
 	constexpr float kQuickRest = 0.05f;        // seconds still before starting early when already facing the player
 	constexpr float kMaxFallbackAngle = 1.3f;  // radians (~75 deg): never fall back to filming from behind the NPC
 	constexpr float kQuarterTurn = 1.57f;      // going around the head takes one more glide time per quarter turn
-	constexpr float kBodyRoom = 18.0f;         // the player's body needs this much room behind the camera
-	constexpr float kWeaponRoom = 55.0f;       // extra clearance when weapons or spells are drawn
-	constexpr float kPassingRoom = 40.0f;      // hide player when gliding close past them (works with Improved Camera too)
-	constexpr float kSideRoom = 45.0f;         // lateral half-width around the shot where the player could photobomb
 
 	bool IsSupported(const RE::TESCamera& a_camera)
 	{
@@ -64,28 +60,6 @@ namespace
 		RE::NiUpdateData update{};
 		a_root.Update(update);
 	}
-
-	bool IsPlayerInPicture(const Shot::View& a_shot, const Shot::View& a_now, const Shot::Vec3& a_focus)
-	{
-		const auto* player = RE::PlayerCharacter::GetSingleton();
-		if (!player) {
-			return false;
-		}
-		const bool  drawn = player->AsActorState()->IsWeaponDrawn();
-		const float bodyRoom = drawn ? kWeaponRoom : kBodyRoom;
-		const float passRoom = drawn ? kWeaponRoom : kPassingRoom;
-		const auto  at = player->GetPosition();
-		const auto  flat = [&at](const Shot::Vec3& a_from) { return Shot::Vec3{ at.x - a_from.x, at.y - a_from.y, 0.0f }; };
-		if (flat(a_now.position).Length() < passRoom) {
-			return true;
-		}
-		const auto  ahead = Shot::Vec3{ a_shot.forward.x, a_shot.forward.y, 0.0f }.Unit();
-		const auto  toPlayer = flat(a_shot.position);
-		const float along = toPlayer.Dot(ahead);
-		const float side = std::abs(toPlayer.Cross(ahead).z);
-		const float shotDepth = std::hypot(a_focus.x - a_shot.position.x, a_focus.y - a_shot.position.y);
-		return along > -bodyRoom && along < shotDepth + 25.0f && side < kSideRoom;
-	}
 }
 
 Director& Director::Get()
@@ -112,12 +86,13 @@ void Director::OnCameraUpdated(RE::TESCamera& a_camera)
 	}
 
 	auto*      ui = RE::UI::GetSingleton();
-	const bool  paused = ui && ui->GameIsPaused();
-	const auto  live = ReadView(*root);
+	const bool paused = ui && ui->GameIsPaused();
+	const bool inFirstPerson = a_camera.currentState->id == RE::CameraState::kFirstPerson;
+	const auto live = ReadView(*root);
 	if (!paused) {
 		const float delta = std::clamp(RE::GetSecondsSinceLastFrame(), 0.0f, 0.1f);
 		const auto  lens = ReadLens(*root);
-		Watch(lens, live, delta);
+		Watch(lens, live, inFirstPerson, delta);
 
 		const float step = _glideTime > 0.0f ? delta / _glideTime : 1.0f;
 		_progress = std::clamp(_progress + (_phase == Phase::kFilming ? step : -step), 0.0f, 1.0f);
@@ -131,14 +106,13 @@ void Director::OnCameraUpdated(RE::TESCamera& a_camera)
 	const auto& focus = _anchor.Held().head;
 	const auto  now = Shot::Glide(live, _view, focus, _progress, _orbitSign);
 	WriteView(*root, now);
-	// Always hide 1st-person arms while the camera is detached from the player's eyes (and the 3rd-person body in 1st
-	// person for Improved Camera, or whenever the player/drawn weapons could enter the shot in 3rd person).
-	const bool inFirstPerson = a_camera.currentState->id == RE::CameraState::kFirstPerson;
-	_playerBody.SetHidden(inFirstPerson || IsPlayerInPicture(_view, now, focus), true);
+	// Always hide both player meshes while the dialogue camera is active so neither the body (e.g. Improved Camera)
+	// nor 1st-person arms can appear in the frame from any angle.
+	_playerBody.SetHidden(true, true);
 	Publish(now.position);
 }
 
-void Director::Watch(const Shot::Lens& a_lens, const Shot::View& a_live, float a_delta)
+void Director::Watch(const Shot::Lens& a_lens, const Shot::View& a_live, bool a_inFirstPerson, float a_delta)
 {
 	const auto partner = Conversation::Partner();
 	if (!partner || partner->GetHandle() != _partner) {
@@ -150,6 +124,13 @@ void Director::Watch(const Shot::Lens& a_lens, const Shot::View& a_live, float a
 		return;
 	}
 	if (_phase == Phase::kDeclined) {
+		return;
+	}
+	if (_settings.firstPersonOnly && !a_inFirstPerson) {
+		if (_phase == Phase::kFilming) {
+			LockGlide(a_live);
+		}
+		Decline(*partner, "third person");
 		return;
 	}
 	if (const char* why = Conversation::Refusal(*partner, _settings.everyone)) {

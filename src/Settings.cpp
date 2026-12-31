@@ -24,6 +24,7 @@ Settings Settings::Load()
 	read("Shot", "fEyesFromLeft", settings.shot.eyesFromLeft, 0.05f, 0.95f);
 	read("Shot", "fGlideTime", settings.glideTime, 0.0f, 5.0f);
 	settings.allowMirror = ini.GetBoolValue("Shot", "bAllowMirror", settings.allowMirror);
+	settings.firstPersonOnly = ini.GetBoolValue("Shot", "bFirstPersonOnly", settings.firstPersonOnly);
 	settings.everyone = ini.GetBoolValue("Who", "bEveryone", settings.everyone);
 	settings.log = ini.GetBoolValue("Debug", "bLog", settings.log);
 	return settings;

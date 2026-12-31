@@ -27,8 +27,11 @@ void PlayerBody::SetHidden(bool a_hideBody, bool a_hideFirstPerson)
 			}
 			_hidden[i] = true;
 		} else if (_hidden[i]) {
-			// Only un-cull a mesh that was visible before we hid it; never un-cull 1st-person arms in 3rd person.
-			if (body && !_wasCulled[i] && (!kModes[i] || inFirstPerson)) {
+			// Restore prior visibility, also handling POV switches that happened mid-conversation:
+			//   - 3rd-person body: always un-cull if we ended in 3rd person, else only if it was visible before (Improved Camera).
+			//   - 1st-person arms: only un-cull if we ended in 1st person and they were visible before.
+			const bool shouldShow = kModes[i] ? (!_wasCulled[i] && inFirstPerson) : (!_wasCulled[i] || !inFirstPerson);
+			if (body && shouldShow) {
 				body->SetAppCulled(false);
 			}
 			_hidden[i] = false;
